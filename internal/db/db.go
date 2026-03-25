@@ -97,6 +97,17 @@ func (s *Store) GetAPIKey(ctx context.Context, key string) (*model.APIKey, error
 	return &k, nil
 }
 
+func (s *Store) InsertAPIKey(ctx context.Context, k *model.APIKey) error {
+	_, err := s.db.ExecContext(ctx,
+		"INSERT INTO api_keys (key, owner, created_at, expires_at, active) VALUES ($1, $2, $3, $4, $5)",
+		k.Key, k.Owner, k.CreatedAt, k.ExpiresAt, k.Active,
+	)
+	if err != nil {
+		return fmt.Errorf("inserting api key: %w", err)
+	}
+	return nil
+}
+
 func (s *Store) Close() error {
 	return s.db.Close()
 }
