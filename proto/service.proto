@@ -1,0 +1,77 @@
+syntax = "proto3";
+
+package dataservice;
+
+option go_package = "github.com/ai-pr-reviewer-tests/data-service/proto";
+
+service DataService {
+  rpc GetRecord(GetRecordRequest) returns (RecordResponse);
+  rpc ListRecords(ListRecordsRequest) returns (ListRecordsResponse);
+  rpc CreateRecord(CreateRecordRequest) returns (RecordResponse);
+  rpc ProcessRecord(ProcessRecordRequest) returns (ProcessingResultResponse);
+  rpc BatchProcess(BatchProcessRequest) returns (BatchProcessResponse);
+  rpc StreamRecords(StreamRecordsRequest) returns (stream RecordResponse);
+  rpc Health(HealthRequest) returns (HealthResponse);
+}
+
+message GetRecordRequest {
+  string id = 1;
+}
+
+message ListRecordsRequest {
+  int32 limit = 1;
+  int32 offset = 2;
+}
+
+message ListRecordsResponse {
+  repeated RecordResponse records = 1;
+  int32 total = 2;
+}
+
+message CreateRecordRequest {
+  string source = 1;
+  bytes payload = 2;
+}
+
+message ProcessRecordRequest {
+  string id = 1;
+}
+
+message BatchProcessRequest {
+  repeated string record_ids = 1;
+}
+
+message BatchProcessResponse {
+  repeated ProcessingResultResponse results = 1;
+  int32 total_count = 2;
+  int32 success_count = 3;
+  int32 failure_count = 4;
+}
+
+message StreamRecordsRequest {
+  string filter = 1;
+}
+
+message RecordResponse {
+  string id = 1;
+  string source = 2;
+  bytes payload = 3;
+  string status = 4;
+  string created_at = 5;
+  string updated_at = 6;
+}
+
+message ProcessingResultResponse {
+  string record_id = 1;
+  bool success = 2;
+  string message = 3;
+  int64 duration_ms = 4;
+}
+
+message HealthRequest {}
+
+message HealthResponse {
+  string status = 1;
+  string version = 2;
+  int64 uptime_seconds = 3;
+}

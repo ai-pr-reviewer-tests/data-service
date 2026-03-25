@@ -14,6 +14,8 @@ import (
 	"github.com/ai-pr-reviewer-tests/data-service/internal/auth"
 	"github.com/ai-pr-reviewer-tests/data-service/internal/cache"
 	"github.com/ai-pr-reviewer-tests/data-service/internal/db"
+	grpcserver "github.com/ai-pr-reviewer-tests/data-service/internal/grpc"
+	"github.com/ai-pr-reviewer-tests/data-service/internal/grpc/health"
 	"github.com/ai-pr-reviewer-tests/data-service/internal/handler"
 	"github.com/ai-pr-reviewer-tests/data-service/internal/processor"
 )
@@ -23,6 +25,7 @@ func main() {
 	redisAddr := envOrDefault("REDIS_ADDR", "localhost:6379")
 	jwtSecret := envOrDefault("JWT_SECRET", "change-me-in-production")
 	listenAddr := envOrDefault("LISTEN_ADDR", ":8080")
+	grpcEnabled := envOrDefault("GRPC_ENABLED", "false")
 
 	store, err := db.NewStore(dsn)
 	if err != nil {
@@ -40,6 +43,27 @@ func main() {
 
 	authMiddleware := auth.NewMiddleware(jwtSecret, nil)
 
+	// Start gRPC server if enabled
+	if grpcEnabled == "true" {
+		cfg := grpcserver.DefaultConfig()
+		grpcSrv, err := grpcserver.NewServer(cfg)
+		if err != nil {
+			log.Fatalf("failed to create gRPC server: %v", err)
+		}
+
+		healthChecker := health.NewChecker()
+		healthChecker.Register("database", func(ctx context.Context) error {
+			return nil // Would check DB connection
+		})
+
+		go func() {
+			if err := grpcSrv.Start(); err != nil {
+				log.Fatalf("gRPC server error: %v", err)
+			}
+		}()
+		defer grpcSrv.Stop()
+	}
+
 	r := mux.NewRouter()
 	r.HandleFunc("/health", h.Health).Methods("GET")
 
@@ -56,24 +80,23 @@ func main() {
 	}
 
 	go func() {
-		log.Printf("starting server on %s", listenAddr)
+		log.Printf("starting HTTP server on %s", listenAddr)
 		if err := srv.ListenAndServe(); err != nil && err != http.ErrServerClosed {
-			log.Fatalf("server error: %v", err)
+			log.Fatalf("HTTP server error: %v", err)
 		}
 	}()
 
 	quit := make(chan os.Signal, 1)
 	signal.Notify(quit, syscall.SIGINT, syscall.SIGTERM)
 	<-quit
-	log.Println("shutting down server...")
+	log.Println("shutting down servers...")
 
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 	if err := srv.Shutdown(ctx); err != nil {
-		log.Fatalf("server forced shutdown: %v", err)
+		log.Fatalf("HTTP server forced shutdown: %v", err)
 	}
 
-	// Suppress unused variable warnings for the linter
 	_ = redisCache
 }
 
