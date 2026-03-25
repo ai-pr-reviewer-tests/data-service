@@ -24,6 +24,7 @@ type Stage struct {
 	Process func(ctx context.Context, r *model.Record) error
 }
 
+// NewPipeline creates a new processing pipeline with the given store and timeout.
 func NewPipeline(store RecordStore, timeout time.Duration) *Pipeline {
 	p := &Pipeline{
 		store:   store,
@@ -37,6 +38,7 @@ func NewPipeline(store RecordStore, timeout time.Duration) *Pipeline {
 	return p
 }
 
+// Execute runs all pipeline stages on the given record and returns the result.
 func (p *Pipeline) Execute(ctx context.Context, recordID string) (*model.ProcessingResult, error) {
 	ctx, cancel := context.WithTimeout(ctx, p.timeout)
 	defer cancel()

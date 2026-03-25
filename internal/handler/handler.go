@@ -26,6 +26,7 @@ type Handler struct {
 	processor Processor
 }
 
+// New creates a new Handler with the given record service and processor.
 func New(records RecordService, processor Processor) *Handler {
 	return &Handler{
 		records:   records,
@@ -33,6 +34,7 @@ func New(records RecordService, processor Processor) *Handler {
 	}
 }
 
+// RegisterRoutes registers all HTTP routes on the given router.
 func (h *Handler) RegisterRoutes(r *mux.Router) {
 	r.HandleFunc("/api/v1/records", h.ListRecords).Methods("GET")
 	r.HandleFunc("/api/v1/records/{id}", h.GetRecord).Methods("GET")
@@ -41,10 +43,12 @@ func (h *Handler) RegisterRoutes(r *mux.Router) {
 	r.HandleFunc("/health", h.Health).Methods("GET")
 }
 
+// Health returns the service health status.
 func (h *Handler) Health(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
 }
 
+// GetRecord retrieves a single record by ID.
 func (h *Handler) GetRecord(w http.ResponseWriter, r *http.Request) {
 	id := mux.Vars(r)["id"]
 	record, err := h.records.GetRecord(r.Context(), id)
@@ -59,6 +63,7 @@ func (h *Handler) GetRecord(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, record)
 }
 
+// ListRecords returns a paginated list of records.
 func (h *Handler) ListRecords(w http.ResponseWriter, r *http.Request) {
 	limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))
 	offset, _ := strconv.Atoi(r.URL.Query().Get("offset"))
@@ -77,6 +82,7 @@ func (h *Handler) ListRecords(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, records)
 }
 
+// CreateRecord creates a new record from the request body.
 func (h *Handler) CreateRecord(w http.ResponseWriter, r *http.Request) {
 	var record model.Record
 	if err := json.NewDecoder(r.Body).Decode(&record); err != nil {
@@ -91,6 +97,7 @@ func (h *Handler) CreateRecord(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusCreated, record)
 }
 
+// ProcessRecord triggers the processing pipeline for the given record.
 func (h *Handler) ProcessRecord(w http.ResponseWriter, r *http.Request) {
 	id := mux.Vars(r)["id"]
 	result, err := h.processor.Execute(r.Context(), id)

@@ -16,6 +16,7 @@ type Cache struct {
 	ttl    time.Duration
 }
 
+// New creates a new Redis-backed cache with the given connection parameters and TTL.
 func New(addr, password string, db int, ttl time.Duration) *Cache {
 	return &Cache{
 		client: redis.NewClient(&redis.Options{
@@ -27,6 +28,7 @@ func New(addr, password string, db int, ttl time.Duration) *Cache {
 	}
 }
 
+// Get retrieves a record from cache by key. Returns nil if not found.
 func (c *Cache) Get(ctx context.Context, key string) (*model.Record, error) {
 	val, err := c.client.Get(ctx, key).Result()
 	if err == redis.Nil {
@@ -42,6 +44,7 @@ func (c *Cache) Get(ctx context.Context, key string) (*model.Record, error) {
 	return &r, nil
 }
 
+// Set stores a record in cache with the configured TTL.
 func (c *Cache) Set(ctx context.Context, key string, r *model.Record) error {
 	data, err := json.Marshal(r)
 	if err != nil {
@@ -53,6 +56,7 @@ func (c *Cache) Set(ctx context.Context, key string, r *model.Record) error {
 	return nil
 }
 
+// Delete removes a record from the cache.
 func (c *Cache) Delete(ctx context.Context, key string) error {
 	if err := c.client.Del(ctx, key).Err(); err != nil {
 		return fmt.Errorf("cache delete %s: %w", key, err)
@@ -60,6 +64,7 @@ func (c *Cache) Delete(ctx context.Context, key string) error {
 	return nil
 }
 
+// Ping verifies connectivity to the Redis server.
 func (c *Cache) Ping(ctx context.Context) error {
 	return c.client.Ping(ctx).Err()
 }
