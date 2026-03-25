@@ -19,6 +19,7 @@ type RecordService interface {
 
 type Processor interface {
 	Execute(ctx context.Context, recordID string) (*model.ProcessingResult, error)
+	ExecuteBatch(ctx context.Context, req *model.BatchRequest) (*model.BatchResponse, error)
 }
 
 type Handler struct {
@@ -38,6 +39,7 @@ func (h *Handler) RegisterRoutes(r *mux.Router) {
 	r.HandleFunc("/api/v1/records/{id}", h.GetRecord).Methods("GET")
 	r.HandleFunc("/api/v1/records", h.CreateRecord).Methods("POST")
 	r.HandleFunc("/api/v1/records/{id}/process", h.ProcessRecord).Methods("POST")
+	r.HandleFunc("/api/v1/records/batch", h.BatchProcess).Methods("POST")
 	r.HandleFunc("/health", h.Health).Methods("GET")
 }
 
@@ -94,6 +96,27 @@ func (h *Handler) CreateRecord(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) ProcessRecord(w http.ResponseWriter, r *http.Request) {
 	id := mux.Vars(r)["id"]
 	result, err := h.processor.Execute(r.Context(), id)
+	if err != nil {
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		return
+	}
+	writeJSON(w, http.StatusOK, result)
+}
+
+// BatchProcess processes a batch of records from the request body.
+func (h *Handler) BatchProcess(w http.ResponseWriter, r *http.Request) {
+	var req model.BatchRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid request body"})
+		return
+	}
+
+	if len(req.RecordIDs) == 0 {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "record_ids cannot be empty"})
+		return
+	}
+
+	result, err := h.processor.ExecuteBatch(r.Context(), &req)
 	if err != nil {
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
 		return
