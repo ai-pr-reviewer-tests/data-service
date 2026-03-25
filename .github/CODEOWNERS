@@ -1,0 +1,3 @@
+* @ai-pr-reviewer-tests/backend
+internal/auth/ @ai-pr-reviewer-tests/security
+internal/db/ @ai-pr-reviewer-tests/data
