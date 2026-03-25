@@ -30,6 +30,7 @@ type Middleware struct {
 	keyValidator KeyValidator
 }
 
+// NewMiddleware creates a new authentication middleware with the given JWT secret and key validator.
 func NewMiddleware(jwtSecret string, kv KeyValidator) *Middleware {
 	return &Middleware{
 		jwtSecret:    []byte(jwtSecret),
@@ -37,6 +38,7 @@ func NewMiddleware(jwtSecret string, kv KeyValidator) *Middleware {
 	}
 }
 
+// Authenticate is an HTTP middleware that validates Bearer tokens or API keys.
 func (m *Middleware) Authenticate(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		authHeader := r.Header.Get("Authorization")
@@ -92,6 +94,7 @@ func (m *Middleware) validateJWT(tokenStr string) (*Claims, error) {
 	return claims, nil
 }
 
+// GenerateToken creates a signed JWT token for the given user with a 24-hour expiry.
 func (m *Middleware) GenerateToken(userID, email, role string) (string, error) {
 	claims := &Claims{
 		UserID: userID,
