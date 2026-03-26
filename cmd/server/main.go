@@ -16,6 +16,7 @@ import (
 	"github.com/ai-pr-reviewer-tests/data-service/internal/db"
 	"github.com/ai-pr-reviewer-tests/data-service/internal/handler"
 	"github.com/ai-pr-reviewer-tests/data-service/internal/processor"
+	"github.com/ai-pr-reviewer-tests/data-service/internal/service"
 )
 
 func main() {
@@ -35,8 +36,12 @@ func main() {
 		log.Printf("warning: redis not available: %v", err)
 	}
 
-	pipe := processor.NewPipeline(store, 30*time.Second)
-	h := handler.New(store, pipe)
+	// Wrap the store with a caching layer to reduce database load
+	// for frequently accessed records
+	cachedStore := service.NewCachedStore(store, 5*time.Minute)
+
+	pipe := processor.NewPipeline(cachedStore, 30*time.Second)
+	h := handler.New(cachedStore, pipe)
 
 	authMiddleware := auth.NewMiddleware(jwtSecret, nil)
 

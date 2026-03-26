@@ -38,7 +38,22 @@ func (h *Handler) RegisterRoutes(r *mux.Router) {
 	r.HandleFunc("/api/v1/records/{id}", h.GetRecord).Methods("GET")
 	r.HandleFunc("/api/v1/records", h.CreateRecord).Methods("POST")
 	r.HandleFunc("/api/v1/records/{id}/process", h.ProcessRecord).Methods("POST")
+	r.HandleFunc("/api/v1/cache/stats", h.CacheStats).Methods("GET")
 	r.HandleFunc("/health", h.Health).Methods("GET")
+}
+
+// CacheStatsProvider is an optional interface that record services may
+// implement to expose cache performance metrics.
+type CacheStatsProvider interface {
+	Stats() interface{}
+}
+
+func (h *Handler) CacheStats(w http.ResponseWriter, r *http.Request) {
+	if provider, ok := h.records.(CacheStatsProvider); ok {
+		writeJSON(w, http.StatusOK, provider.Stats())
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]string{"status": "cache not configured"})
 }
 
 func (h *Handler) Health(w http.ResponseWriter, r *http.Request) {

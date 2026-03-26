@@ -30,8 +30,8 @@ func NewStore(dsn string) (*Store, error) {
 func (s *Store) GetRecord(ctx context.Context, id string) (*model.Record, error) {
 	var r model.Record
 	err := s.db.QueryRowContext(ctx,
-		"SELECT id, source, payload, status, created_at, updated_at FROM records WHERE id = $1", id,
-	).Scan(&r.ID, &r.Source, &r.Payload, &r.Status, &r.CreatedAt, &r.UpdatedAt)
+		"SELECT id, source, payload, status, owner_id, access_level, created_at, updated_at FROM records WHERE id = $1", id,
+	).Scan(&r.ID, &r.Source, &r.Payload, &r.Status, &r.OwnerID, &r.AccessLevel, &r.CreatedAt, &r.UpdatedAt)
 	if err == sql.ErrNoRows {
 		return nil, nil
 	}
@@ -43,8 +43,8 @@ func (s *Store) GetRecord(ctx context.Context, id string) (*model.Record, error)
 
 func (s *Store) InsertRecord(ctx context.Context, r *model.Record) error {
 	_, err := s.db.ExecContext(ctx,
-		"INSERT INTO records (id, source, payload, status, created_at, updated_at) VALUES ($1, $2, $3, $4, $5, $6)",
-		r.ID, r.Source, r.Payload, r.Status, r.CreatedAt, r.UpdatedAt,
+		"INSERT INTO records (id, source, payload, status, owner_id, access_level, created_at, updated_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)",
+		r.ID, r.Source, r.Payload, r.Status, r.OwnerID, r.AccessLevel, r.CreatedAt, r.UpdatedAt,
 	)
 	if err != nil {
 		return fmt.Errorf("inserting record: %w", err)
@@ -64,7 +64,7 @@ func (s *Store) UpdateStatus(ctx context.Context, id, status string) error {
 
 func (s *Store) ListRecords(ctx context.Context, limit, offset int) ([]model.Record, error) {
 	rows, err := s.db.QueryContext(ctx,
-		"SELECT id, source, payload, status, created_at, updated_at FROM records ORDER BY created_at DESC LIMIT $1 OFFSET $2",
+		"SELECT id, source, payload, status, owner_id, access_level, created_at, updated_at FROM records ORDER BY created_at DESC LIMIT $1 OFFSET $2",
 		limit, offset,
 	)
 	if err != nil {
@@ -75,7 +75,7 @@ func (s *Store) ListRecords(ctx context.Context, limit, offset int) ([]model.Rec
 	var records []model.Record
 	for rows.Next() {
 		var r model.Record
-		if err := rows.Scan(&r.ID, &r.Source, &r.Payload, &r.Status, &r.CreatedAt, &r.UpdatedAt); err != nil {
+		if err := rows.Scan(&r.ID, &r.Source, &r.Payload, &r.Status, &r.OwnerID, &r.AccessLevel, &r.CreatedAt, &r.UpdatedAt); err != nil {
 			return nil, fmt.Errorf("scanning record: %w", err)
 		}
 		records = append(records, r)

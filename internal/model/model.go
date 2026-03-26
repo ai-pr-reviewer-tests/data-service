@@ -3,12 +3,14 @@ package model
 import "time"
 
 type Record struct {
-	ID        string    `json:"id"`
-	Source    string    `json:"source"`
-	Payload   []byte    `json:"payload"`
-	Status    string    `json:"status"`
-	CreatedAt time.Time `json:"created_at"`
-	UpdatedAt time.Time `json:"updated_at"`
+	ID             string    `json:"id"`
+	Source         string    `json:"source"`
+	Payload        []byte    `json:"payload"`
+	Status         string    `json:"status"`
+	OwnerID        string    `json:"owner_id"`
+	AccessLevel    string    `json:"access_level"`
+	CreatedAt      time.Time `json:"created_at"`
+	UpdatedAt      time.Time `json:"updated_at"`
 }
 
 type ProcessingResult struct {
