@@ -3,10 +3,7 @@ package main
 import (
 	"context"
 	"log"
-	"net/http"
 	"os"
-	"os/signal"
-	"syscall"
 	"time"
 
 	"github.com/gorilla/mux"
@@ -16,6 +13,7 @@ import (
 	"github.com/ai-pr-reviewer-tests/data-service/internal/db"
 	"github.com/ai-pr-reviewer-tests/data-service/internal/handler"
 	"github.com/ai-pr-reviewer-tests/data-service/internal/processor"
+	"github.com/ai-pr-reviewer-tests/data-service/internal/server"
 )
 
 func main() {
@@ -28,7 +26,6 @@ func main() {
 	if err != nil {
 		log.Fatalf("failed to connect to database: %v", err)
 	}
-	defer store.Close()
 
 	redisCache := cache.New(redisAddr, "", 0, 5*time.Minute)
 	if err := redisCache.Ping(context.Background()); err != nil {
@@ -47,33 +44,30 @@ func main() {
 	api.Use(authMiddleware.Authenticate)
 	h.RegisterRoutes(api)
 
-	srv := &http.Server{
-		Addr:         listenAddr,
-		Handler:      r,
-		ReadTimeout:  15 * time.Second,
-		WriteTimeout: 15 * time.Second,
-		IdleTimeout:  60 * time.Second,
+	cfg := server.Config{
+		Addr:            listenAddr,
+		Handler:         r,
+		ReadTimeout:     15 * time.Second,
+		WriteTimeout:    15 * time.Second,
+		IdleTimeout:     60 * time.Second,
+		ShutdownTimeout: 30 * time.Second,
+		DrainTimeout:    10 * time.Second,
+		OnShutdownStart: func() {
+			log.Println("main: shutdown started, notifying dependencies")
+			store.Close()
+		},
+		OnShutdownComplete: func() {
+			log.Println("main: shutdown complete")
+		},
 	}
 
-	go func() {
-		log.Printf("starting server on %s", listenAddr)
-		if err := srv.ListenAndServe(); err != nil && err != http.ErrServerClosed {
-			log.Fatalf("server error: %v", err)
-		}
-	}()
+	srv := server.New(cfg)
 
-	quit := make(chan os.Signal, 1)
-	signal.Notify(quit, syscall.SIGINT, syscall.SIGTERM)
-	<-quit
-	log.Println("shutting down server...")
-
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-	defer cancel()
-	if err := srv.Shutdown(ctx); err != nil {
-		log.Fatalf("server forced shutdown: %v", err)
+	if err := srv.ListenAndServe(); err != nil {
+		log.Fatalf("server error: %v", err)
 	}
 
-	// Suppress unused variable warnings for the linter
+	// Suppress unused variable warnings
 	_ = redisCache
 }
 
